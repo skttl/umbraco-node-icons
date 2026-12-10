@@ -18,11 +18,13 @@ if ($packageVersion -notmatch '^([0-9]+)\.' -or [int]$Matches[1] -ne $major) {
 }
 $dependency = @($project.Project.ItemGroup.PackageReference | Where-Object Include -eq 'Umbraco.Cms.Api.Management')
 $expectedInterval = "[$major.0.0,$($major + 1).0.0)"
+if ($major -eq 19) { $expectedInterval = '[19.0.0,20.0.0)' }
 if ($dependency.Count -ne 1 -or $dependency[0].Version -cne $expectedInterval) {
     throw "Expected Umbraco dependency interval $expectedInterval."
 }
 $branch = switch ($major) {
-    18 { 'main' }
+    19 { 'main' }
+    18 { 'v18/main' }
     17 { 'v17/main' }
     default { throw "Unsupported release major: $major" }
 }

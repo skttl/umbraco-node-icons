@@ -19,13 +19,16 @@ try {
     $metadata = $spec.package.metadata
     if ($metadata.id -cne 'Umbraco.Community.NodeIcons') { throw 'Incorrect package ID' }
     if ($metadata.version -cne $ExpectedVersion) { throw 'Incorrect package version' }
-    if ($ExpectedVersion -notmatch '^(17|18)\.') { throw 'Unsupported package major' }
+    if ($ExpectedVersion -notmatch '^(17|18|19)\.') { throw 'Unsupported package major' }
     $major = [int]$Matches[1]
     $groups = @($metadata.dependencies.group)
-    if ($groups.Count -ne 1 -or $groups[0].targetFramework -ne 'net10.0') { throw 'Expected only net10.0 dependencies' }
+    $framework = if ($major -eq 19) { 'net11.0' } else { 'net10.0' }
+    if ($groups.Count -ne 1 -or $groups[0].targetFramework -ne $framework) { throw "Expected only $framework dependencies" }
     $dependencies = @($groups[0].dependency)
-    if ($dependencies.Count -ne 1 -or $dependencies[0].id -ne 'Umbraco.Cms.Api.Management' -or $dependencies[0].version -ne "[$major.0.0, $($major+1).0.0)") { throw 'Incorrect Umbraco dependency interval' }
-    foreach ($required in @('lib/net10.0/Umbraco.Community.NodeIcons.dll','README.md','icon.png','appsettings-schema.Umbraco.Community.NodeIcons.json','buildTransitive/Umbraco.Community.NodeIcons.targets','staticwebassets/umbraco-package.json','staticwebassets/node-icons.js')) {
+    $interval = if ($major -eq 19) { '[19.0.0, 20.0.0)' } else { "[$major.0.0, $($major+1).0.0)" }
+    $schemaTarget = if ($major -eq 19) { 'buildTransitive/Umbraco.Community.NodeIcons.props' } else { 'buildTransitive/Umbraco.Community.NodeIcons.targets' }
+    if ($dependencies.Count -ne 1 -or $dependencies[0].id -ne 'Umbraco.Cms.Api.Management' -or $dependencies[0].version -ne $interval) { throw 'Incorrect Umbraco dependency interval' }
+    foreach ($required in @("lib/$framework/Umbraco.Community.NodeIcons.dll",'README.md','icon.png','appsettings-schema.Umbraco.Community.NodeIcons.json',$schemaTarget,'staticwebassets/umbraco-package.json','staticwebassets/node-icons.js')) {
         if ($required -notin $names) { throw "Missing package entry: $required" }
     }
     if ($metadata.readme -ne 'README.md' -or $metadata.icon -ne 'icon.png' -or $metadata.license.'#text' -ne 'MIT') { throw 'Incorrect README, icon or license metadata' }
@@ -34,7 +37,7 @@ try {
     $schema = Read-Entry 'appsettings-schema.Umbraco.Community.NodeIcons.json' | ConvertFrom-Json
     $settings = $schema.properties.Umbraco.properties.Community.properties.NodeIcons
     if ($settings.properties.PropertyAlias.default -ne 'umbracoNodeIcon' -or $settings.properties.PropertyAlias.minLength -ne 1 -or $settings.properties.ShowOriginalIconAsSign.default -ne $true -or $settings.additionalProperties -ne $false) { throw 'Incorrect schema path, defaults or validation' }
-    if ((Read-Entry 'buildTransitive/Umbraco.Community.NodeIcons.targets') -notmatch 'UmbracoJsonSchemaFiles Include="\$\(MSBuildThisFileDirectory\)\.\./appsettings-schema.Umbraco.Community.NodeIcons.json"') { throw 'Schema registration target missing' }
+    if ((Read-Entry $schemaTarget) -notmatch 'UmbracoJsonSchemaFiles Include="\$\(MSBuildThisFileDirectory\)\.\./appsettings-schema.Umbraco.Community.NodeIcons.json"') { throw 'Schema registration target missing' }
     $manifest = Read-Entry 'staticwebassets/umbraco-package.json' | ConvertFrom-Json
     if ($manifest.version -cne $ExpectedVersion) { throw 'Incorrect manifest version' }
     if (($manifest.extensions | Where-Object { $_.js -eq '/App_Plugins/NodeIcons/node-icons.js' }).Count -ne 1) { throw 'Incorrect manifest entrypoint' }
